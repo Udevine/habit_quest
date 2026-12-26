@@ -1,8 +1,7 @@
 import argparse
 
+from habitquest import db
 from habitquest.errors import HabitError
-from habitquest.models import Habit
-from habitquest.storage import load_habits, save_habits
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -12,27 +11,33 @@ def build_parser() -> argparse.ArgumentParser:
     add_parser = subparsers.add_parser("add", help="add a new habit")
     add_parser.add_argument("name", help="habit name (use quotes if it has spaces)")
 
+    done_parser = subparsers.add_parser("done", help="log a habit as done today")
+    done_parser.add_argument("name", help="name of an existing habit")
+
     subparsers.add_parser("list", help="show all habits")
     return parser
 
 
 def cmd_add(name: str) -> None:
-    habit = Habit(name)  # strips the name and raises HabitError if it is empty
-    habits = load_habits()
-    if any(h.name.lower() == habit.name.lower() for h in habits):
-        raise HabitError(f"'{habit.name}' already exists.")
-    habits.append(habit)
-    save_habits(habits)
+    conn = db.connect()
+    habit = db.add_habit(conn, name)
     print(f"Added habit: {habit.name}")
 
 
+def cmd_done(name: str) -> None:
+    conn = db.connect()
+    db.log_done(conn, name)
+    print(f"Logged '{name}' for today.")
+
+
 def cmd_list() -> None:
-    habits = load_habits()
-    if not habits:
+    conn = db.connect()
+    rows = db.list_habits(conn)
+    if not rows:
         print('No habits yet. Add one with: python -m habitquest add "Read 10 pages"')
         return
-    for number, habit in enumerate(habits, start=1):
-        print(f"{number}. {habit.name} (logged {len(habit.completed_dates)} times)")
+    for number, (name, count) in enumerate(rows, start=1):
+        print(f"{number}. {name} (logged {count} times)")
 
 
 def main() -> None:
@@ -40,6 +45,8 @@ def main() -> None:
     try:
         if args.command == "add":
             cmd_add(args.name)
+        elif args.command == "done":
+            cmd_done(args.name)
         elif args.command == "list":
             cmd_list()
     except HabitError as error:
