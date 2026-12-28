@@ -37,7 +37,8 @@ def cmd_list() -> None:
         print('No habits yet. Add one with: python -m habitquest add "Read 10 pages"')
         return
     for number, (name, count) in enumerate(rows, start=1):
-        print(f"{number}. {name} (logged {count} times)")
+        streak = db.current_streak(conn, name)
+        print(f"{number}. {name} (logged {count} times, streak: {streak} days)")
 
 
 def main() -> None:

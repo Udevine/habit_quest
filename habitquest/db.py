@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from habitquest.errors import HabitError
@@ -67,3 +67,32 @@ def list_habits(conn: sqlite3.Connection) -> list[tuple[str, int]]:
         ORDER BY h.id
         """
     ).fetchall()
+
+def current_streak(conn: sqlite3.Connection, name: str) -> int:
+    rows = conn.execute(
+        """
+        SELECT l.done_on
+        FROM logs l
+        JOIN habits h ON h.id = l.habit_id
+        WHERE h.name = ?
+        ORDER BY l.done_on DESC
+        """,
+        (name.strip(),),
+    ).fetchall()
+    days = [date.fromisoformat(row[0]) for row in rows]
+    if not days:
+        return 0
+
+    today = date.today()
+    expected = today if days[0] == today else today - timedelta(days=1)
+    if days[0] != expected:
+        return 0  # the latest log is older than yesterday, so the streak is broken
+
+    streak = 0
+    for day in days:
+        if day == expected:
+            streak += 1
+            expected -= timedelta(days=1)
+        else:
+            break
+    return streak
